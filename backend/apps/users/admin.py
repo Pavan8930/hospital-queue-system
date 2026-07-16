@@ -6,8 +6,7 @@ Lets hospital admins manage user accounts through the built-in admin panel.
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import User
-
+from .models import User, PatientProfile, DoctorProfile, ReceptionistProfile
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
@@ -37,3 +36,21 @@ class UserAdmin(BaseUserAdmin):
     )
 
     readonly_fields = ["created_at", "updated_at", "last_login"]
+
+@admin.register(PatientProfile)
+class PatientProfileAdmin(admin.ModelAdmin):
+    list_display = ["user", "blood_group", "date_of_birth"]
+    search_fields = ["user__email", "user__first_name", "user__last_name"]
+
+
+@admin.register(DoctorProfile)
+class DoctorProfileAdmin(admin.ModelAdmin):
+    list_display = ["user", "specialization", "department", "is_available"]
+    list_filter = ["department", "is_available"]
+    search_fields = ["user__email", "license_number", "specialization"]
+
+
+@admin.register(ReceptionistProfile)
+class ReceptionistProfileAdmin(admin.ModelAdmin):
+    list_display = ["user", "desk_number", "department", "shift"]
+    search_fields = ["user__email"]
