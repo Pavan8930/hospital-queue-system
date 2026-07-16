@@ -32,5 +32,6 @@ urlpatterns = [
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 
     # Local app URLs will be included here, e.g.:
+    path("api/v1/users/", include("apps.users.urls")),
     # path("api/v1/users/", include("apps.users.urls")),
 ]
