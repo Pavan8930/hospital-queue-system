@@ -33,5 +33,6 @@ path("api/token/", CustomTokenObtainPairView.as_view(), name="token_obtain_pair"
 
     # Local app URLs will be included here, e.g.:
     path("api/v1/users/", include("apps.users.urls")),
+    path("api/v1/doctors/", include("apps.doctors.urls")),
     # path("api/v1/users/", include("apps.users.urls")),
 ]
