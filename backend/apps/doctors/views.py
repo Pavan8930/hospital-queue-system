@@ -6,7 +6,8 @@ logic lives in services.py (Rule 11).
 from rest_framework import generics, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
-
+from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.types import OpenApiTypes
 from apps.users.permissions import IsDoctor
 
 from .models import DoctorSchedule
@@ -44,7 +45,6 @@ class MyScheduleDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return DoctorSchedule.objects.filter(doctor=self.request.user)
 
-
 class DoctorAvailableSlotsView(APIView):
     """
     Public-ish endpoint (any authenticated user) to view a specific
@@ -54,6 +54,17 @@ class DoctorAvailableSlotsView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="date",
+                type=OpenApiTypes.DATE,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="The calendar date to check availability for (YYYY-MM-DD).",
+            )
+        ]
+    )
     def get(self, request, doctor_id):
         query_serializer = AvailableSlotsQuerySerializer(data=request.query_params)
         query_serializer.is_valid(raise_exception=True)
