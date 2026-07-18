@@ -73,3 +73,19 @@ class UserSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "role", "is_verified", "created_at"]
+
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """
+    Extends SimpleJWT's default login serializer to include the
+    logged-in user's data alongside the access/refresh tokens,
+    so the frontend doesn't need a second API call after login
+    just to know who logged in and what their role is.
+    """
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = UserSerializer(self.user).data
+        return data

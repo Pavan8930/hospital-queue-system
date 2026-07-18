@@ -8,7 +8,13 @@ from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework import status
 
-from .serializers import UserRegistrationSerializer, UserSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView
+
+from .serializers import (
+    UserRegistrationSerializer,
+    UserSerializer,
+    CustomTokenObtainPairSerializer,
+)
 from .services import UserRegistrationService
 
 
@@ -43,3 +49,12 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class CustomTokenObtainPairView(TokenObtainPairView):
+    """
+    Login endpoint — returns access/refresh tokens plus the
+    logged-in user's data in one response.
+    """
+
+    serializer_class = CustomTokenObtainPairSerializer
