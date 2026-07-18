@@ -1,0 +1,99 @@
+"""
+Service layer for appointments.
+Contains the actual booking logic, including protection against
+double-booking under concurrent requests, and status transition
+enforcement using the Appointment model's state machine.
+"""
+
+from django.db import transaction, IntegrityError
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework.exceptions import ValidationError as DRFValidationError
+
+from apps.doctors.services import DoctorAvailabilityService
+from .models import Appointment
+
+
+class AppointmentBookingError(Exception):
+    """Raised when a booking cannot be completed for a business reason."""
+    pass
+
+
+class AppointmentService:
+    """
+    Handles appointment creation and status transitions.
+    """
+
+    @staticmethod
+    @transaction.atomic
+    def book_appointment(*, patient_id, doctor_id, appointment_date, start_time, end_time, booked_by, reason=""):
+        """
+        Books an appointment for a patient with a doctor, at a specific
+        date/time slot. Protected against race conditions in two layers:
+
+        1. select_for_update() locks matching rows for the duration of
+           this transaction, so two concurrent requests trying to book
+           the exact same slot will be serialized (one waits for the
+           other) rather than both proceeding simultaneously.
+        2. The database's partial UniqueConstraint (from the model) is
+           the final guarantee — even if step 1 somehow didn't fully
+           prevent a race, the database itself will reject a duplicate
+           active booking, which we catch below and convert into a
+           clean, friendly error.
+        """
+        # Step 1: verify the slot is actually part of the doctor's
+        # schedule at all (not booking a random, non-scheduled time).
+        available_slots = DoctorAvailabilityService.get_slots_for_date(
+            doctor_id=doctor_id, target_date=appointment_date
+        )
+        if (start_time, end_time) not in available_slots:
+            raise AppointmentBookingError(
+                "The requested time slot is not part of this doctor's schedule."
+            )
+
+        # Step 2: lock any existing active appointments for this exact
+        # doctor/date/time, so a concurrent request can't slip in
+        # between our check and our insert.
+        existing = Appointment.objects.select_for_update().filter(
+            doctor_id=doctor_id,
+            appointment_date=appointment_date,
+            start_time=start_time,
+            status__in=[Appointment.Status.PENDING, Appointment.Status.CONFIRMED],
+        )
+        if existing.exists():
+            raise AppointmentBookingError("This slot has already been booked.")
+
+        try:
+            appointment = Appointment.objects.create(
+                patient_id=patient_id,
+                doctor_id=doctor_id,
+                appointment_date=appointment_date,
+                start_time=start_time,
+                end_time=end_time,
+                booked_by=booked_by,
+                reason=reason,
+            )
+        except IntegrityError:
+            # Final safety net: the database constraint itself caught
+            # a race that somehow slipped past the checks above.
+            raise AppointmentBookingError("This slot has already been booked.")
+
+        return appointment
+
+    @staticmethod
+    @transaction.atomic
+    def transition_status(*, appointment_id, new_status, actor):
+        """
+        Moves an appointment to a new status, enforcing the model's
+        valid-transition rules.
+        """
+        appointment = Appointment.objects.select_for_update().get(id=appointment_id)
+
+        if not appointment.can_transition_to(new_status):
+            raise AppointmentBookingError(
+                f"Cannot change status from {appointment.status} to {new_status}."
+            )
+
+        appointment.status = new_status
+        appointment.full_clean()
+        appointment.save(update_fields=["status", "updated_at"])
+        return appointment
