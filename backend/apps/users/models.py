@@ -113,7 +113,7 @@ class DoctorProfile(models.Model):
         User, on_delete=models.CASCADE, related_name="doctor_profile", primary_key=True
     )
     specialization = models.CharField(max_length=150)
-    license_number = models.CharField(max_length=100, unique=True)
+    license_number = models.CharField(max_length=100, unique=True, null=True, blank=True, default=None)
     years_of_experience = models.PositiveIntegerField(default=0)
     consultation_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     department = models.CharField(max_length=150, blank=True)
