@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework.throttling import ScopedRateThrottle
 
 from .serializers import (
     UserRegistrationSerializer,
@@ -26,6 +27,8 @@ class RegisterView(generics.GenericAPIView):
 
     serializer_class = UserRegistrationSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -51,10 +54,17 @@ class MeView(generics.RetrieveUpdateAPIView):
         return self.request.user
 
 
+
+
+
 class CustomTokenObtainPairView(TokenObtainPairView):
     """
     Login endpoint — returns access/refresh tokens plus the
-    logged-in user's data in one response.
+    logged-in user's data in one response. Uses a stricter throttle
+    scope than general API usage, since login endpoints are common
+    brute-force targets.
     """
 
     serializer_class = CustomTokenObtainPairSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
