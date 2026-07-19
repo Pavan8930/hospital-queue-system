@@ -8,6 +8,7 @@ from rest_framework import permissions, status as http_status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, NotFound
+from drf_spectacular.utils import extend_schema
 
 from .models import QueueEntry
 from .serializers import (
@@ -27,6 +28,7 @@ class AddToQueueView(APIView):
 
     permission_classes = [permissions.IsAuthenticated, CanManageQueue]
 
+    @extend_schema(request=AddToQueueSerializer, responses=QueueEntrySerializer)
     def post(self, request):
         serializer = AddToQueueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -77,6 +79,7 @@ class TransitionQueueStatusView(APIView):
 
     permission_classes = [permissions.IsAuthenticated, CanManageQueue]
 
+    @extend_schema(request=TransitionQueueStatusSerializer, responses=QueueEntrySerializer)
     def patch(self, request, pk):
         serializer = TransitionQueueStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

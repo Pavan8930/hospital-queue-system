@@ -7,6 +7,7 @@ from rest_framework import generics, permissions, status as http_status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
+from drf_spectacular.utils import extend_schema
 
 from .models import Appointment
 from .serializers import (
@@ -25,7 +26,7 @@ class BookAppointmentView(APIView):
     """
 
     permission_classes = [permissions.IsAuthenticated, CanBookAppointment]
-
+    @extend_schema(request=BookAppointmentSerializer, responses=AppointmentSerializer)
     def post(self, request):
         serializer = BookAppointmentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -96,7 +97,7 @@ class TransitionAppointmentStatusView(APIView):
     """
 
     permission_classes = [permissions.IsAuthenticated, CanManageAppointment]
-
+    @extend_schema(request=TransitionStatusSerializer, responses=AppointmentSerializer)
     def patch(self, request, pk):
         appointment = generics.get_object_or_404(Appointment, pk=pk)
         self.check_object_permissions(request, appointment)

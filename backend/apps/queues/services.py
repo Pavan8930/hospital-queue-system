@@ -4,13 +4,43 @@ Handles token generation and moving patients through queue statuses,
 with the same concurrency-safety principles used in appointments.
 """
 
+import json
+
 from django.db import transaction
 from django.utils import timezone
+from channels.layers import get_channel_layer
+from asgiref.sync import async_to_sync
+from rest_framework.renderers import JSONRenderer
 
 from apps.appointments.models import Appointment
 from .models import QueueEntry
+from .serializers import QueueEntrySerializer
 
+def _broadcast_queue_update(entry: QueueEntry):
+    """
+    Sends the updated queue entry to all clients currently watching
+    this doctor's queue for this date, over the WebSocket group.
 
+    We render through DRF's JSONRenderer first, then parse back into
+    a plain dict — this converts DRF-specific types (UUID, Decimal,
+    date/time objects) into plain JSON-safe primitives (strings,
+    numbers), which Channels' Redis layer serializer requires, since
+    it has no awareness of Django/DRF-specific types the way DRF's
+    own HTTP response renderer does.
+    """
+    channel_layer = get_channel_layer()
+    group_name = f"queue_{entry.doctor_id}_{entry.queue_date}"
+
+    serialized_data = QueueEntrySerializer(entry).data
+    json_safe_data = json.loads(JSONRenderer().render(serialized_data))
+
+    async_to_sync(channel_layer.group_send)(
+        group_name,
+        {
+            "type": "queue.update",
+            "data": json_safe_data,
+        },
+    )
 class QueueError(Exception):
     """Raised when a queue operation cannot be completed for a business reason."""
     pass
@@ -41,13 +71,15 @@ class QueueService:
         )
         next_token = existing_entries.count() + 1
 
-        return QueueEntry.objects.create(
+        entry = QueueEntry.objects.create(
             appointment=appointment,
             doctor=appointment.doctor,
             queue_date=appointment.appointment_date,
             token_number=next_token,
             is_emergency=is_emergency,
         )
+        _broadcast_queue_update(entry)
+        return entry
 
     @staticmethod
     def get_doctor_queue(*, doctor_id, queue_date):
@@ -77,6 +109,7 @@ class QueueService:
             entry.completed_at = now
 
         entry.save()
+        _broadcast_queue_update(entry)
         return entry
 
     @staticmethod
