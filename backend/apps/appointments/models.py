@@ -61,6 +61,7 @@ class Appointment(models.Model):
         related_name="appointments_booked",
         help_text="The user who created this booking (patient, or a receptionist on their behalf).",
     )
+    check_in_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

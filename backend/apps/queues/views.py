@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, NotFound
 from drf_spectacular.utils import extend_schema
 
+
 from .models import QueueEntry
 from .serializers import (
     QueueEntrySerializer,
@@ -91,4 +92,15 @@ class TransitionQueueStatusView(APIView):
         except QueueError as e:
             raise ValidationError({"detail": str(e)})
 
+        return Response(QueueEntrySerializer(entry).data)
+class MarkEmergencyView(APIView):
+    """
+    PATCH: Flag an existing queue entry as an emergency, moving it
+    ahead of the regular queue.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, CanManageQueue]
+
+    def patch(self, request, pk):
+        entry = QueueService.mark_emergency(queue_entry_id=pk)
         return Response(QueueEntrySerializer(entry).data)

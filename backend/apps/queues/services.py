@@ -113,6 +113,20 @@ class QueueService:
         return entry
 
     @staticmethod
+    @transaction.atomic
+    def mark_emergency(*, queue_entry_id):
+        """
+        Flags an existing queue entry as an emergency, immediately
+        re-prioritizing it ahead of non-emergency entries (enforced
+        by the model's default ordering) and broadcasting the change.
+        """
+        entry = QueueEntry.objects.select_for_update().get(id=queue_entry_id)
+        entry.is_emergency = True
+        entry.save(update_fields=["is_emergency", "updated_at"])
+        _broadcast_queue_update(entry)
+        return entry
+
+    @staticmethod
     def get_next_in_queue(*, doctor_id, queue_date):
         """
         Returns the next WAITING entry in line (emergency-first,

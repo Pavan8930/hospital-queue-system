@@ -5,8 +5,12 @@ double-booking under concurrent requests, and status transition
 enforcement using the Appointment model's state machine.
 """
 
+import io
+
+import qrcode
 from django.db import transaction, IntegrityError
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.doctors.services import DoctorAvailabilityService
@@ -96,4 +100,61 @@ class AppointmentService:
         appointment.status = new_status
         appointment.full_clean()
         appointment.save(update_fields=["status", "updated_at"])
+        return appointment
+
+    @staticmethod
+    def generate_check_in_qr(appointment: Appointment) -> io.BytesIO:
+        """
+        Generates a QR code PNG image encoding the appointment's
+        check-in token. Returns an in-memory bytes buffer, ready to
+        be served directly as an HTTP response.
+        """
+        qr = qrcode.QRCode(
+            version=1,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=10,
+            border=4,
+        )
+        qr.add_data(str(appointment.check_in_token))
+        qr.make(fit=True)
+
+        image = qr.make_image(fill_color="black", back_color="white")
+
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        buffer.seek(0)
+        return buffer
+
+    @staticmethod
+    @transaction.atomic
+    def check_in(*, check_in_token) -> Appointment:
+        """
+        Validates a scanned check-in token and adds the corresponding
+        appointment to today's queue. Import is local to avoid a
+        circular dependency between appointments and queues services.
+        """
+        from apps.queues.services import QueueService, QueueError
+
+        try:
+            appointment = Appointment.objects.select_for_update().get(
+                check_in_token=check_in_token
+            )
+        except Appointment.DoesNotExist:
+            raise AppointmentBookingError("Invalid check-in code.")
+
+        if appointment.status != Appointment.Status.CONFIRMED:
+            raise AppointmentBookingError(
+                "Only confirmed appointments can be checked in."
+            )
+
+        if appointment.appointment_date != timezone.localdate():
+            raise AppointmentBookingError(
+                "This appointment is not scheduled for today."
+            )
+
+        try:
+            QueueService.add_to_queue(appointment_id=appointment.id)
+        except QueueError as e:
+            raise AppointmentBookingError(str(e))
+
         return appointment
