@@ -37,5 +37,6 @@ path("api/token/", CustomTokenObtainPairView.as_view(), name="token_obtain_pair"
     path("api/v1/patients/", include("apps.patients.urls")),
     path("api/v1/appointments/", include("apps.appointments.urls")),
     path("api/v1/queue/", include("apps.queues.urls")),
+    path("api/v1/reports/", include("apps.reports.urls")),
     # path("api/v1/users/", include("apps.users.urls")),
 ]
