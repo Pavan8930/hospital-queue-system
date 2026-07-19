@@ -7,12 +7,12 @@ appointments/queue tables grow to thousands of rows, since the
 database does the heavy lifting, not Django.
 """
 
+from django.core.cache import cache
 from django.db.models import Count, Avg, F, Q, DurationField, ExpressionWrapper
 from django.db.models.functions import Extract
 
 from apps.appointments.models import Appointment
 from apps.queues.models import QueueEntry
-
 
 class ReportService:
 
@@ -23,7 +23,17 @@ class ReportService:
         across all doctors. Uses a single aggregate() call with
         conditional Count expressions rather than five separate
         queries, so this hits the database once, not five times.
+        Cached for 60 seconds — this report is read far more often
+        than the underlying data changes minute-to-minute, and a
+        60-second staleness window is acceptable for an operational
+        dashboard (not billing/medical data requiring real-time
+        accuracy).
         """
+        cache_key = f"daily_summary:{report_date.isoformat()}"
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         queryset = Appointment.objects.filter(appointment_date=report_date)
 
         counts = queryset.aggregate(
@@ -35,6 +45,8 @@ class ReportService:
             no_show=Count("id", filter=Q(status=Appointment.Status.NO_SHOW)),
         )
         counts["date"] = report_date
+
+        cache.set(cache_key, counts, timeout=60)
         return counts
 
     @staticmethod

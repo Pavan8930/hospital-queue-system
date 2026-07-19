@@ -125,7 +125,17 @@ CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes hard limit per task
 CELERY_TIMEZONE = TIME_ZONE
 
-
+# Caching (Redis, database index 3 — separate from Celery broker/result
+# and Channels, which use indexes 1, 2, and 0 respectively)
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": os.getenv("CACHE_URL", "redis://localhost:6379/3"),
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+    }
+}
 
 
 # Django REST Framework configuration
