@@ -100,8 +100,12 @@ class AppointmentService:
         appointment.status = new_status
         appointment.full_clean()
         appointment.save(update_fields=["status", "updated_at"])
-        return appointment
 
+        if new_status == Appointment.Status.CONFIRMED:
+            from .tasks import send_appointment_confirmation_email
+            send_appointment_confirmation_email.delay(appointment_id=str(appointment.id))
+
+        return appointment
     @staticmethod
     def generate_check_in_qr(appointment: Appointment) -> io.BytesIO:
         """
