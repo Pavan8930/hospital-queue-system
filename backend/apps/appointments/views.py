@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema
+from .filters import AppointmentFilter
 
 from .models import Appointment
 from .serializers import (
@@ -58,17 +59,24 @@ class BookAppointmentView(APIView):
             status=http_status.HTTP_201_CREATED,
         )
 
-
 class MyAppointmentsListView(generics.ListAPIView):
     """
     Lists appointments relevant to the logged-in user:
     - Patients see their own appointments.
     - Doctors see appointments booked with them.
     - Receptionists/admins see everything.
+
+    Supports filtering (?status=, ?doctor=, ?date_from=, ?date_to=),
+    free-text search (?search=) across patient/doctor names, and
+    ordering (?ordering=appointment_date or ?ordering=-appointment_date).
     """
 
     serializer_class = AppointmentSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filterset_class = AppointmentFilter
+    search_fields = ["patient__first_name", "patient__last_name", "doctor__first_name", "doctor__last_name", "reason"]
+    ordering_fields = ["appointment_date", "start_time", "created_at"]
+    ordering = ["appointment_date", "start_time"]  # default ordering
 
     def get_queryset(self):
         user = self.request.user

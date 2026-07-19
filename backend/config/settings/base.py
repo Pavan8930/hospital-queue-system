@@ -35,6 +35,7 @@ THIRD_PARTY_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "channels",
+    "django_filters",
 ]
 
 LOCAL_APPS = [
@@ -158,6 +159,11 @@ REST_FRAMEWORK = {
         "user": "100/minute",
         "login": "5/minute",
     },
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+        "rest_framework.filters.OrderingFilter",
+    ],
 }
 
 
