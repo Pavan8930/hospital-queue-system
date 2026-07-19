@@ -13,6 +13,7 @@ from django.db.models.functions import Extract
 
 from apps.appointments.models import Appointment
 from apps.queues.models import QueueEntry
+from .models import AuditLog
 
 class ReportService:
 
@@ -103,3 +104,33 @@ class ReportService:
             total_completed=Count("id"),
         )
         return result
+
+class AuditLogService:
+    """
+    Handles writing audit log entries. Kept as a simple, focused
+    service so any part of the codebase can log an action with a
+    single method call, without duplicating the entry-creation logic.
+    """
+
+    @staticmethod
+    def log(*, actor, action, target_type, target_id, details=None):
+        """
+        Records one audit log entry. Never raises — a failure to log
+        should never break the actual business operation it's
+        recording, so any error here is swallowed after logging it
+        to the standard logger instead.
+        """
+        import logging
+
+        logger = logging.getLogger(__name__)
+
+        try:
+            AuditLog.objects.create(
+                actor=actor,
+                action=action,
+                target_type=target_type,
+                target_id=target_id,
+                details=details or {},
+            )
+        except Exception as exc:
+            logger.error(f"Failed to write audit log for action={action}, target={target_id}: {exc}")

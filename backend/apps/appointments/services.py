@@ -97,9 +97,19 @@ class AppointmentService:
                 f"Cannot change status from {appointment.status} to {new_status}."
             )
 
+        old_status = appointment.status
         appointment.status = new_status
         appointment.full_clean()
         appointment.save(update_fields=["status", "updated_at"])
+
+        from apps.reports.services import AuditLogService
+        AuditLogService.log(
+            actor=actor,
+            action="APPOINTMENT_STATUS_CHANGED",
+            target_type="Appointment",
+            target_id=appointment.id,
+            details={"from": old_status, "to": new_status},
+        )
 
         if new_status == Appointment.Status.CONFIRMED:
             from .tasks import send_appointment_confirmation_email
@@ -160,5 +170,13 @@ class AppointmentService:
             QueueService.add_to_queue(appointment_id=appointment.id)
         except QueueError as e:
             raise AppointmentBookingError(str(e))
+
+        from apps.reports.services import AuditLogService
+        AuditLogService.log(
+            actor=appointment.patient,
+            action="PATIENT_CHECKED_IN",
+            target_type="Appointment",
+            target_id=appointment.id,
+        )
 
         return appointment
