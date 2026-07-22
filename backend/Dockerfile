@@ -11,9 +11,13 @@ WORKDIR /app
 
 # System dependencies needed to build psycopg and Pillow from source
 # if a prebuilt wheel isn't available for this exact base image.
+# System dependencies: libpq-dev/gcc for building psycopg/Pillow from
+# source if needed, netcat-openbsd for entrypoint.sh's Postgres
+# readiness check.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     gcc \
+    netcat-openbsd \
     && rm -rf /var/lib/apt/lists/*
 
 # ---- Dependencies ----

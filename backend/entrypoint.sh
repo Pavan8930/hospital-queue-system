@@ -10,5 +10,10 @@ echo "PostgreSQL is ready."
 echo "Running migrations..."
 python manage.py migrate --noinput
 
-echo "Starting Daphne server..."
-exec daphne -b 0.0.0.0 -p 8000 config.asgi:application
+if [ "$#" -eq 0 ]; then
+  echo "No command provided — starting Daphne server (default)..."
+  exec daphne -b 0.0.0.0 -p 8000 config.asgi:application
+else
+  echo "Starting provided command: $@"
+  exec "$@"
+fi
