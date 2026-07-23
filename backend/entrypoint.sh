@@ -12,6 +12,9 @@ fi
 echo "Running migrations..."
 python manage.py migrate --noinput
 
+echo "Creating default superuser (if configured)..."
+python manage.py create_default_superuser
+
 echo "Collecting static files..."
 python manage.py collectstatic --noinput
 
