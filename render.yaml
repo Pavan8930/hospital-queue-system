@@ -1,0 +1,52 @@
+databases:
+  - name: hospital-queue-db
+    plan: free
+    databaseName: hospital_queue_db
+    user: hospital_admin
+
+services:
+  - type: web
+    name: hospital-queue-web
+    runtime: docker
+    dockerfilePath: backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/schema/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hospital-queue-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: hospital-queue-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: hospital-queue-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: hospital-queue-redis
+          property: connectionString
+      - key: CACHE_URL
+        fromService:
+          type: keyvalue
+          name: hospital-queue-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: hospital-queue-redis
+    plan: free
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: allow all (demo project — tighten for
